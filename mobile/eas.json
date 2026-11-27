@@ -12,16 +12,18 @@
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
+      "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.thrifter-ug.com",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "202297682269-hh2hivl7rlev9mmfjto78te52d2vl72g.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "202297682269-02q3najdv86je1algtin0te0v32qr3h6.apps.googleusercontent.com"
       }
     },
     "production": {
       "autoIncrement": true,
+      "environment": "production",
+      "channel": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.thrifter-ug.com",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "202297682269-hh2hivl7rlev9mmfjto78te52d2vl72g.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "202297682269-02q3najdv86je1algtin0te0v32qr3h6.apps.googleusercontent.com"
       }
@@ -30,7 +32,8 @@
   "submit": {
     "production": {
       "android": {
-        "serviceAccountKeyPath": "./gentle-habitat-510215-q4-71011f619228.json"
+        "serviceAccountKeyPath": "./gentle-habitat-510215-q4-71011f619228.json",
+        "track": "production"
       }
     }
   }

@@ -80,7 +80,7 @@ export const getOptimizedCloudinaryUrl = (url: string | null | undefined, width 
   return url.replace('/upload/', `/upload/w_${width},q_auto,f_auto,c_limit/`);
 };
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://thrifter-app-production.up.railway.app';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://api.thrifter-ug.com';
 
 // Very old rows store a bare filename served from the backend's /images dir
 const toAbsoluteUrl = (path: string) => {

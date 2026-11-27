@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Users, Store, Package, Heart, Trash2, ExternalLink, ToggleLeft, ToggleRight, Pin, PinOff, Sparkles, ChevronRight, X, Edit3, Image as ImageIcon, ChevronLeft, Plus, Check, TrendingUp, ThumbsUp, ThumbsDown, DollarSign, Wallet, Crown } from 'lucide-react';
+import { Users, Store, Package, Heart, Trash2, ExternalLink, ToggleLeft, ToggleRight, Pin, PinOff, Sparkles, ChevronRight, X, Edit3, Image as ImageIcon, ChevronLeft, Plus, Check, TrendingUp, ThumbsUp, ThumbsDown, DollarSign, Wallet, Crown, Send } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api';
@@ -44,6 +44,14 @@ const AdminDashboard = ({ user, onOutfitBuilderClick }) => {
   const [usersPage, setUsersPage] = useState(0);
   const [usersHasMore, setUsersHasMore] = useState(true);
   const [usersLoadingMore, setUsersLoadingMore] = useState(false);
+  const [pushAudience, setPushAudience] = useState('all');
+  const [pushTitle, setPushTitle] = useState('');
+  const [pushBody, setPushBody] = useState('');
+  const [pushUserQuery, setPushUserQuery] = useState('');
+  const [pushUserResults, setPushUserResults] = useState([]);
+  const [pushUserSearching, setPushUserSearching] = useState(false);
+  const [pushSelectedUser, setPushSelectedUser] = useState(null);
+  const [pushSending, setPushSending] = useState(false);
   const [styles, setStyles] = useState([]);
   const [clusters, setClusters] = useState([]);
   const [clustersPage, setClustersPage] = useState(0);
@@ -324,6 +332,54 @@ const AdminDashboard = ({ user, onOutfitBuilderClick }) => {
     } finally {
       setLoading(false);
       setUsersLoadingMore(false);
+    }
+  };
+
+  const searchPushUsers = async (q) => {
+    setPushUserQuery(q);
+    setPushSelectedUser(null);
+    if (q.trim().length < 2) { setPushUserResults([]); return; }
+    setPushUserSearching(true);
+    try {
+      const res = await api.get('/admin/users', { params: { q: q.trim(), limit: 8 } });
+      setPushUserResults(res.data);
+    } catch (e) {
+      console.error('Failed to search users', e);
+    } finally {
+      setPushUserSearching(false);
+    }
+  };
+
+  const sendPushMessage = async () => {
+    const title = pushTitle.trim();
+    const body = pushBody.trim();
+    if (!title || !body) { showToast('Title and message are required.'); return; }
+    if (pushAudience === 'specific' && !pushSelectedUser) { showToast('Pick a user to message.'); return; }
+    const audienceLabel = {
+      all: 'ALL users',
+      vendors: 'all vendors',
+      users: 'all regular (non-vendor) users',
+      specific: pushSelectedUser?.email,
+    }[pushAudience];
+    if (!window.confirm(`Send this push notification to ${audienceLabel}?\n\n"${title}" — ${body}`)) return;
+    setPushSending(true);
+    try {
+      const res = await api.post('/admin/push-messages', {
+        audience: pushAudience,
+        user_id: pushAudience === 'specific' ? pushSelectedUser.id : undefined,
+        title,
+        body,
+      });
+      showToast(`Sent to ${res.data.recipients} user${res.data.recipients === 1 ? '' : 's'} (${res.data.devices_pushed} device${res.data.devices_pushed === 1 ? '' : 's'} pushed).`, 'success');
+      setPushTitle('');
+      setPushBody('');
+      setPushSelectedUser(null);
+      setPushUserQuery('');
+      setPushUserResults([]);
+    } catch (e) {
+      showToast(e.response?.data?.detail || 'Failed to send push message.');
+    } finally {
+      setPushSending(false);
     }
   };
 
@@ -1473,6 +1529,95 @@ const AdminDashboard = ({ user, onOutfitBuilderClick }) => {
       {activeTab === 'users' && (
         loading ? <ThrifterLoader /> : (
           <>
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-6 mb-6">
+            <div className="flex items-center gap-2 mb-1">
+              <Send className="w-4 h-4 text-[#EAAD11]" />
+              <h3 className="text-sm font-bold">Send Push Notification</h3>
+            </div>
+            <p className="text-xs text-gray-400 mb-4">Delivered as a phone notification via the mobile app, and saved to each recipient's in-app notifications.</p>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+              {[
+                { id: 'all', label: 'All users' },
+                { id: 'vendors', label: 'Vendors' },
+                { id: 'users', label: 'Regular users' },
+                { id: 'specific', label: 'Specific user' },
+              ].map(opt => (
+                <button
+                  key={opt.id}
+                  onClick={() => {
+                    setPushAudience(opt.id);
+                    if (opt.id !== 'specific') { setPushSelectedUser(null); setPushUserQuery(''); setPushUserResults([]); }
+                  }}
+                  className={`text-xs font-medium px-3 py-2 rounded-lg border transition-colors ${
+                    pushAudience === opt.id
+                      ? 'bg-[#EAAD11] border-[#EAAD11] text-black'
+                      : 'bg-gray-50 dark:bg-gray-900 border-gray-100 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-gray-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {pushAudience === 'specific' && (
+              <div className="mb-4 relative">
+                <input
+                  type="text"
+                  value={pushUserQuery}
+                  onChange={(e) => searchPushUsers(e.target.value)}
+                  placeholder="Search by email..."
+                  className="w-full bg-gray-50 dark:bg-gray-900 p-2.5 rounded-lg border border-gray-100 dark:border-gray-700 text-sm outline-none focus:ring-1 focus:ring-[#EAAD11]"
+                />
+                {pushSelectedUser ? (
+                  <p className="text-xs text-green-600 dark:text-green-400 mt-1.5">Selected: {pushSelectedUser.email}</p>
+                ) : pushUserResults.length > 0 ? (
+                  <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    {pushUserResults.map(u => (
+                      <button
+                        key={u.id}
+                        onClick={() => { setPushSelectedUser(u); setPushUserQuery(u.email); setPushUserResults([]); }}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        {u.email} {u.is_vendor && <span className="text-gray-400">· vendor</span>}
+                      </button>
+                    ))}
+                  </div>
+                ) : pushUserSearching ? (
+                  <p className="text-xs text-gray-400 mt-1.5">Searching...</p>
+                ) : null}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={pushTitle}
+                onChange={(e) => setPushTitle(e.target.value)}
+                placeholder="Notification title"
+                maxLength={100}
+                className="w-full bg-gray-50 dark:bg-gray-900 p-2.5 rounded-lg border border-gray-100 dark:border-gray-700 text-sm outline-none focus:ring-1 focus:ring-[#EAAD11]"
+              />
+              <textarea
+                value={pushBody}
+                onChange={(e) => setPushBody(e.target.value)}
+                placeholder="Message..."
+                maxLength={500}
+                rows={3}
+                className="w-full bg-gray-50 dark:bg-gray-900 p-2.5 rounded-lg border border-gray-100 dark:border-gray-700 text-sm outline-none focus:ring-1 focus:ring-[#EAAD11]"
+              />
+            </div>
+
+            <button
+              onClick={sendPushMessage}
+              disabled={pushSending}
+              className="mt-4 flex items-center gap-2 bg-[#EAAD11] text-black px-5 py-2.5 rounded-lg font-bold text-xs hover:opacity-90 transition-all disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {pushSending ? 'Sending...' : 'Send Push'}
+            </button>
+          </div>
+
           <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-x-auto">
             <table className="w-full text-sm min-w-[500px]">
               <thead className="bg-gray-50 dark:bg-gray-700 border-b border-gray-100 dark:border-gray-600">

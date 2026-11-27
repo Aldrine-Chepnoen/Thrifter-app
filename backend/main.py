@@ -4210,6 +4210,48 @@ def register_push_token(body: schemas.PushTokenIn, current_user = Depends(get_cu
     db.commit()
     return Response(status_code=204)
 
+@app.post("/admin/push-messages", response_model=schemas.AdminPushMessageOut)
+def admin_send_push_message(
+    body: schemas.AdminPushMessageIn,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(require_admin),
+):
+    """Admin-authored custom push — distinct from the vendor-follow digest
+    sweep above, which only ever sends its own fixed message. Every push
+    also gets an in-app Notification row so it shows up in /notifications
+    too, not just as a phone banner."""
+    title = body.title.strip()
+    message = body.body.strip()
+    if not title or not message:
+        raise HTTPException(status_code=400, detail="Title and message are required")
+
+    query = db.query(models.User.id).filter(models.User.is_deleted == False)
+    if body.audience == "vendors":
+        query = query.filter(models.User.is_vendor == True)
+    elif body.audience == "users":
+        query = query.filter(models.User.is_vendor == False)
+    elif body.audience == "specific":
+        if not body.user_id:
+            raise HTTPException(status_code=400, detail="user_id is required for the 'specific' audience")
+        query = query.filter(models.User.id == body.user_id)
+
+    user_ids = [row[0] for row in query.all()]
+    if not user_ids:
+        raise HTTPException(status_code=404, detail="No matching users")
+
+    for uid in user_ids:
+        db.add(models.Notification(user_id=uid, vendor_id=None, message=message))
+    db.commit()
+
+    tokens = [
+        row[0] for row in
+        db.query(models.PushToken.token).filter(models.PushToken.user_id.in_(user_ids)).all()
+    ]
+    for token in tokens:
+        push.send_push(token, title, message)
+
+    return schemas.AdminPushMessageOut(recipients=len(user_ids), devices_pushed=len(tokens))
+
 # ── Item view tracking ─────────────────────────────────────────────────────────
 
 @app.get("/vendors/{name}/views")
@@ -4497,12 +4539,15 @@ def admin_premium_vendors(db: Session = Depends(get_db), _: models.User = Depend
 def admin_list_users(
     skip: int = 0,
     limit: int = 50,
+    q: Optional[str] = None,
     db: Session = Depends(get_db),
     _: models.User = Depends(require_admin)
 ):
+    query = db.query(models.User).options(joinedload(models.User.vendor))
+    if q:
+        query = query.filter(models.User.email.ilike(f"%{q}%"))
     users = (
-        db.query(models.User)
-        .options(joinedload(models.User.vendor))
+        query
         .order_by(models.User.id.desc())
         .offset(skip)
         .limit(limit)

@@ -2,7 +2,7 @@ import axios from 'axios';
 import { getToken } from './storage';
 
 const api = axios.create({
-  baseURL: process.env.EXPO_PUBLIC_API_URL ?? 'https://thrifter-app-production.up.railway.app',
+  baseURL: process.env.EXPO_PUBLIC_API_URL ?? 'https://api.thrifter-ug.com',
 });
 
 api.interceptors.request.use(async (config) => {

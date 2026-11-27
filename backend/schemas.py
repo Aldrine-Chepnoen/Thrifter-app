@@ -667,3 +667,13 @@ class NotificationOut(BaseModel):
 
 class PushTokenIn(BaseModel):
     token: str
+
+class AdminPushMessageIn(BaseModel):
+    audience: str = Field(..., pattern="^(all|vendors|users|specific)$")
+    user_id: Optional[int] = None
+    title: str = Field(..., min_length=1, max_length=100)
+    body: str = Field(..., min_length=1, max_length=500)
+
+class AdminPushMessageOut(BaseModel):
+    recipients: int
+    devices_pushed: int

@@ -2,14 +2,24 @@
   "expo": {
     "name": "Thrifter",
     "slug": "thrifter",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/633da24d-b5cb-4c74-867e-9f1d102199ae",
+      "checkAutomatically": "ON_LOAD"
+    },
     "icon": "./assets/images/icon.png",
     "scheme": "thrifter",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.thrifterug.app",
+      "entitlements": {
+        "aps-environment": "production"
+      },
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
